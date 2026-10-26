@@ -28,4 +28,9 @@ class Settings(BaseSettings):
 
     COOKIE_SECURE: str
 
+    GOOGLE_CLIENT_ID: str
+    GOOGLE_CLIENT_SECRET: str
+    GOOGLE_REDIRECT_URL: str
+
+
 settings = Settings()
