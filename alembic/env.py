@@ -11,6 +11,7 @@ from alembic import context
 
 from tracker.applications.models import Application
 from tracker.users.models import User
+from tracker.auth.oauth.models import OAuthAccount
 
 load_dotenv()
 
