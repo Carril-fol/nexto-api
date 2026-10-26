@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, Index, String, Text, Uuid, func
+from sqlalchemy import DateTime, Enum, String, Text, Uuid, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tracker.shared.core.database import Base
@@ -23,6 +23,12 @@ class Application(Base):
     company: Mapped[str | None] = mapped_column(String(200), default=None)
     link: Mapped[str] = mapped_column(String(2000))
     description: Mapped[str] = mapped_column(Text, default="")
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", name="fk_applications_user_id_users", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     status: Mapped[ApplicationStatus] = mapped_column(
         Enum(
             ApplicationStatus,

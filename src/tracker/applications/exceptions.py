@@ -8,3 +8,8 @@ class ApplicationNotExists(DomainError):
 class ApplicationAlreadyHasThatStatus(DomainError):
     status_code = 304
     detail = "Job application not found"
+
+
+class ApplicationAccessDenied(DomainError):
+    status_code = 403
+    detail = "You don't have permission to access this application"

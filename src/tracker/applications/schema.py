@@ -1,6 +1,7 @@
+from uuid import UUID
 from pydantic import BaseModel, ConfigDict, HttpUrl, Field, field_serializer
-from tracker.applications.models import ApplicationStatus
 
+from tracker.applications.models import ApplicationStatus
 
 
 class ApplicationBase(BaseModel):
@@ -33,4 +34,10 @@ class ApplicationUpdate(ApplicationBase):
 class ApplicationStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    status: ApplicationStatus
+
+
+class ApplicationDetail(ApplicationBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
     status: ApplicationStatus
