@@ -1,17 +1,13 @@
-import os
 import asyncio
-from dotenv import load_dotenv
+import os
 from logging.config import fileConfig
 
+from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
-
-from tracker.applications.models import Application
-from tracker.users.models import User
-from tracker.auth.oauth.models import OAuthAccount
 
 load_dotenv()
 
@@ -31,6 +27,7 @@ config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 from tracker.shared.core.database import Base
+
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
