@@ -7,3 +7,6 @@ wheels/
 
 .venv
 .env
+.claude
+.ruff_cache
+.CLAUDE.md
