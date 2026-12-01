@@ -16,17 +16,17 @@ WORKDIR /nexto-api
 RUN adduser -D -H -u 10001 nexto
 
 COPY --from=builder --chown=nexto:nexto /nexto-api/.venv ./.venv
-COPY --chown=orbit:orbit src/ ./src/
-COPY --chown=orbit:orbit alembic/ ./alembic/
-COPY --chown=orbit:orbit alembic.ini main.py ./
+COPY --chown=nexto:nexto app/ ./app/
+COPY --chown=nexto:nexto alembic/ ./alembic/
+COPY --chown=nexto:nexto alembic.ini main.py ./
 
 ENV PATH="/nexto-api/.venv/bin:$PATH"
 ENV PYTHONPATH="/nexto-api/app"
 ENV PYTHONUNBUFFERED=1
 ENV FORWARDED_ALLOW_IPS="*"
 
-USER orbit
+USER nexto
 
-EXPOSE nexto
+EXPOSE 8000
 
 CMD ["sh", "-c", "alembic upgrade head && exec python main.py"]
