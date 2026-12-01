@@ -1,0 +1,31 @@
+import asyncio
+
+import boto3
+from botocore.config import Config
+from tracker.shared.core.config import settings
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url=settings.AWS_ENDPOINT_URL_S3,
+    aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+    aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+    region_name=settings.AWS_REGION,
+    # Neon rejects presigned URLs signed with boto3's default SigV2
+    config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+)
+
+async def upload_file(key: str, body: bytes, content_type: str) -> None:
+    await asyncio.to_thread(
+        s3.put_object, Bucket=settings.S3_BUCKET, Key=key, Body=body, ContentType=content_type
+    )
+
+
+async def delete_file(key: str) -> None:
+    await asyncio.to_thread(s3.delete_object, Bucket=settings.S3_BUCKET, Key=key)
+
+
+def get_file_url(key: str, filename: str | None = None, expires_in: int = 3600) -> str:
+    params = {"Bucket": settings.S3_BUCKET, "Key": key}
+    if filename:
+        params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+    return s3.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)
