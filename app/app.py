@@ -1,11 +1,14 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
 from tracker.applications.router import router as applications_router
 from tracker.auth.oauth.router import router as oauth_router
 from tracker.auth.router import router as auth_router
+
 from tracker.shared.core.config import settings
 from tracker.shared.errors import DomainError
+from tracker.shared.core.logger import LoggingMiddleware
 
 app = FastAPI()
 
@@ -16,6 +19,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
     allow_headers=["*"],
 )
+app.add_middleware(LoggingMiddleware)
 
 
 @app.exception_handler(DomainError)
