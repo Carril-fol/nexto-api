@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from tracker.applications.router import router as applications_router
 from tracker.auth.oauth.router import router as oauth_router
 from tracker.auth.router import router as auth_router
+from tracker.curriculums.router import router as curriculums_router
 
 from tracker.shared.core.config import settings
 from tracker.shared.errors import DomainError
@@ -30,3 +31,4 @@ async def domain_error_handler(request: Request, exc: DomainError):
 app.include_router(applications_router)
 app.include_router(auth_router)
 app.include_router(oauth_router)
+app.include_router(curriculums_router)

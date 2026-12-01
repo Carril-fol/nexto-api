@@ -17,6 +17,7 @@ dependencies = [
     "git-filter-repo>=2.47.0",
     "fastapi-mail>=1.6.8",
     "google-api-python-client>=2.201.0",
+    "boto3>=1.44.16",
 ]
 
 [build-system]
