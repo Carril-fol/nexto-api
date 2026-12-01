@@ -68,3 +68,20 @@ class ApplicationsService:
             limit=page.limit,
             offset=page.offset,
         )
+
+    async def search_job_applications(
+        self, user: User, term: str, page: PageParams
+    ) -> Page[ApplicationDetail]:
+        applications, total = await self.repo.search_from_user(
+            user.id, term, page.limit, page.offset
+        )
+        return Page[ApplicationDetail](
+            items=[ApplicationDetail.model_validate(application) for application in applications],
+            total=total,
+            limit=page.limit,
+            offset=page.offset,
+        )
+
+    async def count_all_status_job_applications(self, user: User) -> dict[ApplicationStatus, int]:
+        postulations = await self.repo.count_all_status_from_user(user.id)
+        return dict(postulations)

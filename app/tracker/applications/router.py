@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from tracker.applications.dependencies import ApplicationsServiceDep
+from tracker.applications.models import ApplicationStatus
 from tracker.applications.schema import ApplicationCreate, ApplicationDetail, ApplicationUpdate
 from tracker.auth.dependencies import CurrentUser
 from tracker.shared.base.schema import Page, Pagination
@@ -31,6 +32,11 @@ async def delete_application(id: UUID, user: CurrentUser, service: ApplicationsS
     return {"msg": "Job application deleted"}
 
 
+@router.get("/count", status_code=200, response_model=dict[ApplicationStatus, int])
+async def count_applications(user: CurrentUser, service: ApplicationsServiceDep):
+    return await service.count_all_status_job_applications(user)
+
+
 @router.get("/{id}", status_code=200)
 async def detail_application(id: UUID, user: CurrentUser, service: ApplicationsServiceDep):
     application = await service.detail_job_application(id, user)
@@ -40,3 +46,8 @@ async def detail_application(id: UUID, user: CurrentUser, service: ApplicationsS
 @router.get("/", response_model=Page[ApplicationDetail], status_code=200)
 async def get_applications(page: Pagination, user: CurrentUser, service: ApplicationsServiceDep):
     return await service.get_all_job_applications(user, page)
+
+
+@router.get("/search/{term}", response_model=Page[ApplicationDetail], status_code=200)
+async def search_applications(term: str, page: Pagination, user: CurrentUser, service: ApplicationsServiceDep):
+    return await service.search_job_applications(user, term, page)

@@ -1,4 +1,5 @@
 from uuid import UUID
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_serializer
 from tracker.applications.models import ApplicationStatus
@@ -41,3 +42,5 @@ class ApplicationDetail(ApplicationBase):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     status: ApplicationStatus
+    created_at: datetime
+    updated_at: datetime
