@@ -29,6 +29,14 @@ class Application(Base):
         nullable=False,
         index=True,
     )
+    curriculum_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey(
+            "curriculums.id", name="fk_applications_curriculum_id_curriculums", ondelete="SET NULL"
+        ),
+        default=None,
+        index=True,
+    )
     status: Mapped[ApplicationStatus] = mapped_column(
         Enum(ApplicationStatus, native_enum=False, length=20),
         default=ApplicationStatus.APPLIED,

@@ -5,6 +5,7 @@ from fastapi import UploadFile
 from tracker.curriculums.exceptions import InvalidCurriculumFile, CurriculumNotExists, CurriculumAccessDenied
 from tracker.curriculums.models import Curriculum
 from tracker.curriculums.repository import CurriculumsRepository
+from tracker.curriculums.schema import CurriculumDetail
 
 from tracker.shared.infrastructure.storage import delete_file, upload_file, get_file_url, delete_file
 from tracker.users.models import User
@@ -22,6 +23,11 @@ class CurriculumsService:
         if curriculum.user_id != user_id:
             raise CurriculumAccessDenied()
         return curriculum
+
+    async def get_all_curriculums(self, user: User) -> list[CurriculumDetail]:
+        # shortcut: no pagination, a user keeps a handful of CVs; add Page/PageParams if that grows
+        curriculums = await self.repo.get_all_from_user(user.id)
+        return [CurriculumDetail.model_validate(curriculum) for curriculum in curriculums]
 
     async def get_download_url(self, id, user: User) -> str:
         curriculum = await self._get_curriculum_by_id_or_raise(id, user.id)

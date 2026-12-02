@@ -11,13 +11,26 @@ from tracker.applications.schema import (
     ApplicationDetail,
     ApplicationUpdate,
 )
+from tracker.curriculums.exceptions import CurriculumNotExists
+from tracker.curriculums.repository import CurriculumsRepository
 from tracker.shared.base.schema import Page, PageParams
 from tracker.users.models import User
 
 
 class ApplicationsService:
-    def __init__(self, application_repo: ApplicationsRepository):
+    def __init__(
+        self, application_repo: ApplicationsRepository, curriculum_repo: CurriculumsRepository
+    ):
         self.repo = application_repo
+        self.curriculum_repo = curriculum_repo
+
+    async def _check_curriculum_owner(self, curriculum_id, user_id):
+        if curriculum_id is None:
+            return
+        curriculum = await self.curriculum_repo.get_by_id(curriculum_id)
+        # Same 404 whether it doesn't exist or belongs to someone else: don't leak ids
+        if not curriculum or curriculum.user_id != user_id:
+            raise CurriculumNotExists()
 
     async def _get_application_by_id_or_raise(self, id, user_id):
         application = await self.repo.get_by_id(id)
@@ -30,6 +43,7 @@ class ApplicationsService:
         return application
 
     async def create_job_application(self, data: ApplicationCreate, user: User):
+        await self._check_curriculum_owner(data.curriculum_id, user.id)
         application = Application(user_id=user.id, **data.model_dump())
         await self.repo.create(application)
 
@@ -38,6 +52,7 @@ class ApplicationsService:
             raise InvalidApplicationStatus()
 
         application = await self._get_application_by_id_or_raise(id, user.id)
+        await self._check_curriculum_owner(data.curriculum_id, user.id)
 
         update_fields = data.model_dump(exclude_unset=True).items()
         for field, value in update_fields:
