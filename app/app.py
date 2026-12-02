@@ -1,6 +1,8 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
+from httpx_oauth.integrations.fastapi import OAuth2AuthorizeCallbackError
 
 from tracker.applications.router import router as applications_router
 from tracker.auth.oauth.router import router as oauth_router
@@ -26,6 +28,14 @@ app.add_middleware(LoggingMiddleware)
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+@app.exception_handler(OAuth2AuthorizeCallbackError)
+async def oauth_callback_error_handler(request: Request, exc: OAuth2AuthorizeCallbackError):
+    # httpx-oauth reports Google rejecting an invalid/expired/reused code as 500
+    if exc.response is not None and exc.response.is_client_error:
+        return JSONResponse(status_code=400, content={"detail": "OAUTH_INVALID_CODE"})
+    return await http_exception_handler(request, exc)
 
 
 app.include_router(applications_router)
