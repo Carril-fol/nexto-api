@@ -29,6 +29,11 @@ class LoginRequest(BaseModel):
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
+class ProfileUpdate(BaseModel):
+    first_name: Name
+    last_name: Name
+
+
 class RegisterRequest(BaseModel):
     first_name: Name
     last_name: Name
