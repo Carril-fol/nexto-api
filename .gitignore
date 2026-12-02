@@ -10,3 +10,4 @@ wheels/
 .claude
 .ruff_cache
 .CLAUDE.md
+.vs/
