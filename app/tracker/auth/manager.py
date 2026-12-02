@@ -1,4 +1,5 @@
 import html
+import logging
 import re
 import uuid
 from collections.abc import AsyncGenerator
@@ -12,7 +13,10 @@ from tracker.auth.oauth.models import OAuthAccount
 from tracker.shared.core.config import settings
 from tracker.shared.core.database import get_async_db
 from tracker.shared.infrastructure.mail import send_email
+from tracker.shared.infrastructure.storage import delete_files_with_prefix
 from tracker.users.models import User
+
+logger = logging.getLogger(__name__)
 
 PASSWORD_REGEX = re.compile(
     r"^(?=.*\d)"
@@ -39,7 +43,12 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
 
     async def on_after_register(self, user: User, request: Request | None = None):
         if not user.is_verified:
-            await self.request_verify(user, request)
+            # The user is already committed here; a mail failure must not turn the
+            # registration into a 500. They can ask again via /request-verify-token.
+            try:
+                await self.request_verify(user, request)
+            except Exception:
+                logger.exception("Could not send verification email to user %s", user.id)
 
     async def on_after_request_verify(self, user: User, token: str, request: Request | None = None):
         link = f"{settings.FRONTEND_URL}/verify-email?token={token}"
@@ -51,6 +60,14 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                 f"<a href='{link}'>acá</a> para verificar tu cuenta.</p>"
             ),
         )
+
+    async def on_after_delete(self, user: User, request: Request | None = None):
+        # After the DB delete is committed, not before: if it failed we'd have rows pointing to
+        # deleted files. If this fails instead, the curriculums cleanup job removes the leftovers.
+        try:
+            await delete_files_with_prefix(f"{user.id}/")
+        except Exception:
+            logger.exception("Could not delete bucket files of deleted user %s", user.id)
 
     async def validate_password(self, password: str, user: User) -> None:
         """

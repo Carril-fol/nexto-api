@@ -6,11 +6,6 @@ class ApplicationNotExists(DomainError):
     detail = "Job application not found"
 
 
-class ApplicationAlreadyHasThatStatus(DomainError):
-    status_code = 409
-    detail = "Job application already has that status."
-
-
 class ApplicationAccessDenied(DomainError):
     status_code = 403
     detail = "You don't have permission to access this application"

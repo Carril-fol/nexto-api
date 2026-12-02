@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import EmailStr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,6 +10,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+    ENV: Literal["development", "production"] = "production"
+
     JWT_SECRET: str
     RESET_PASSWORD_SECRET: str
     VERIFY_SECRET: str
@@ -35,5 +39,6 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str
     AWS_REGION: str
     S3_BUCKET: str = "curriculums"
+
 
 settings = Settings()

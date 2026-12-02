@@ -1,16 +1,19 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import UploadFile
-
-from tracker.curriculums.exceptions import InvalidCurriculumFile, CurriculumNotExists, CurriculumAccessDenied
+from tracker.curriculums.exceptions import (
+    CurriculumAccessDenied,
+    CurriculumNotExists,
+    InvalidCurriculumFile,
+)
 from tracker.curriculums.models import Curriculum
 from tracker.curriculums.repository import CurriculumsRepository
 from tracker.curriculums.schema import CurriculumDetail
-
-from tracker.shared.infrastructure.storage import delete_file, upload_file, get_file_url, delete_file
+from tracker.shared.infrastructure.storage import delete_file, get_file_url, upload_file
 from tracker.users.models import User
 
 MAX_SIZE = 5 * 1024 * 1024
+
 
 class CurriculumsService:
     def __init__(self, curriculum_repository: CurriculumsRepository):
@@ -33,7 +36,7 @@ class CurriculumsService:
         curriculum = await self._get_curriculum_by_id_or_raise(id, user.id)
         return get_file_url(curriculum.file_key, filename=f"{curriculum.name}.pdf")
 
-    async def upload_curriculum(self, user: User, file: UploadFile, name: str) -> Curriculum:
+    async def upload_curriculum(self, user: User, file: UploadFile, name: str) -> UUID:
         if file.content_type != "application/pdf":
             raise InvalidCurriculumFile("Invalid file type. Only PDF files are allowed.")
 
