@@ -1,21 +1,13 @@
-from typing import Annotated
-
 import pytest
 from conftest import OLD
-from fastapi import Depends
 from fastapi_users.db import SQLAlchemyUserDatabase
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tracker.auth.dependencies import get_current_user_token
 from tracker.auth.manager import AuthManager
 from tracker.auth.oauth.models import OAuthAccount
 from tracker.curriculums.models import Curriculum
-from tracker.shared.core.database import get_async_db
 from tracker.shared.infrastructure import storage
 from tracker.users.models import User
-
-from app.app import app
 
 
 async def add_user(db: AsyncSession, email: str, bucket: dict) -> User:
@@ -104,26 +96,14 @@ async def test_empty_prefix_never_deletes_the_whole_bucket(bucket):
     assert bucket
 
 
-async def test_delete_me_endpoint(make_session_factory, bucket):
+async def test_delete_me_endpoint(make_session_factory, bucket, client_as):
     Session = await make_session_factory()
     async with Session() as db:
         await add_user(db, "me@example.com", bucket)
         await db.commit()
 
-    async def test_db():
-        async with Session() as session:
-            yield session
-            await session.commit()
-
-    async def logged_in(db: Annotated[AsyncSession, Depends(get_async_db)]):
-        return await load_user(db, "me@example.com"), "token"
-
-    app.dependency_overrides = {get_async_db: test_db, get_current_user_token: logged_in}
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            response = await c.delete("/users/api/v1/me")
-    finally:
-        app.dependency_overrides = {}
+    async with client_as(Session, "me@example.com") as client:
+        response = await client.delete("/users/api/v1/me")
 
     assert response.status_code == 204
     assert 'tracker_auth=""' in response.headers["set-cookie"]  # session cookie cleared

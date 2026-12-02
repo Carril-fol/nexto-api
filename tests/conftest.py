@@ -29,15 +29,27 @@ FAKE_ENV = {
 }
 os.environ.update(FAKE_ENV)
 
+from contextlib import asynccontextmanager  # noqa: E402
 from datetime import UTC, datetime, timedelta  # noqa: E402
+from typing import Annotated  # noqa: E402
 
 import pytest  # noqa: E402
-from sqlalchemy import event  # noqa: E402
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
+from fastapi import Depends  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy import event, select  # noqa: E402
+from sqlalchemy.ext.asyncio import (  # noqa: E402
+    AsyncSession,  # noqa: E402
+    async_sessionmaker,
+    create_async_engine,
+)
 from tracker.applications.models import Application  # noqa: E402, F401  (registers the table)
+from tracker.auth.dependencies import current_verified_user, get_current_user_token  # noqa: E402
 from tracker.curriculums import cleanup  # noqa: E402
-from tracker.shared.core.database import Base  # noqa: E402
+from tracker.shared.core.database import Base, get_async_db  # noqa: E402
 from tracker.shared.infrastructure import storage  # noqa: E402
+from tracker.users.models import User  # noqa: E402
+
+from app.app import app  # noqa: E402
 
 OLD = datetime.now(UTC) - timedelta(days=1)
 
@@ -79,3 +91,37 @@ def bucket(monkeypatch):
         monkeypatch.setattr(module, "list_files", list_files)
         monkeypatch.setattr(module, "delete_file", delete_file)
     return files
+
+
+@pytest.fixture
+def client_as():
+    """`async with client_as(Session, email) as client`: API client logged in as that user,
+    with the app's DB pointed at the test session factory."""
+
+    @asynccontextmanager
+    async def factory(Session, email: str):
+        async def test_db():
+            async with Session() as session:
+                yield session
+                await session.commit()
+
+        async def logged_in(db: Annotated[AsyncSession, Depends(get_async_db)]):
+            stmt = select(User).where(User.email == email)
+            return (await db.execute(stmt)).unique().scalar_one()
+
+        async def logged_in_token(user: Annotated[User, Depends(logged_in)]):
+            return user, "token"
+
+        app.dependency_overrides = {
+            get_async_db: test_db,
+            current_verified_user: logged_in,
+            get_current_user_token: logged_in_token,
+        }
+        try:
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                yield client
+        finally:
+            app.dependency_overrides = {}
+
+    return factory
