@@ -1,8 +1,10 @@
-from uuid import UUID
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_serializer
 from tracker.applications.models import ApplicationStatus
+
+DESCRIPTION_MAX_LENGTH = 5000
 
 
 class ApplicationBase(BaseModel):
@@ -11,7 +13,7 @@ class ApplicationBase(BaseModel):
     position: str = Field(min_length=1, max_length=200)
     company: str | None = Field(default=None, max_length=200)
     link: HttpUrl
-    description: str = ""
+    description: str = Field(default="", max_length=DESCRIPTION_MAX_LENGTH)
     curriculum_id: UUID | None = None
 
     @field_serializer("link")
@@ -26,12 +28,14 @@ class ApplicationCreate(ApplicationBase):
 class ApplicationUpdate(ApplicationBase):
     model_config = ConfigDict(from_attributes=True)
 
-    position: str | None = Field(default=None, min_length=1, max_length=200)
+    # Non-null types with a None default: omitting a field leaves it unchanged (defaults
+    # aren't validated), but an explicit null is rejected since those columns are NOT NULL.
+    position: str = Field(default=None, min_length=1, max_length=200)
     company: str | None = Field(default=None, max_length=200)
-    link: HttpUrl | None = None
-    description: str | None = None
+    link: HttpUrl = None
+    description: str = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
     curriculum_id: UUID | None = None
-    status: ApplicationStatus | None = None
+    status: ApplicationStatus = None
 
 
 class ApplicationStatusUpdate(BaseModel):

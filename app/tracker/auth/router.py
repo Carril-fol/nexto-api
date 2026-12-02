@@ -1,6 +1,9 @@
-from fastapi import APIRouter, HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Body, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_users import exceptions
+from pydantic import EmailStr
 from tracker.auth.backend import auth_backend
 from tracker.auth.dependencies import (
     AuthManagerDep,
@@ -8,6 +11,7 @@ from tracker.auth.dependencies import (
     StrategyDep,
     fastapi_users,
 )
+from tracker.shared.core.rate_limit import rate_limit
 from tracker.users.schema import LoginRequest, RegisterRequest, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth/api/v1", tags=["auth"], dependencies=[])
@@ -17,6 +21,7 @@ router = APIRouter(prefix="/auth/api/v1", tags=["auth"], dependencies=[])
     "/register",
     response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit(5, minutes=10)],
 )
 async def register(
     request: Request,
@@ -43,7 +48,7 @@ async def register(
     return user
 
 
-@router.post("/login", status_code=status.HTTP_200_OK)
+@router.post("/login", status_code=status.HTTP_200_OK, dependencies=[rate_limit(5)])
 async def login(
     request: Request,
     data: LoginRequest,
@@ -63,7 +68,7 @@ async def login(
     return response
 
 
-@router.get("/verify-email")
+@router.get("/verify-email", dependencies=[rate_limit(10)])
 async def verify_email(
     token: str,
     auth_manager: AuthManagerDep,
@@ -76,6 +81,25 @@ async def verify_email(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "VERIFY_USER_ALREADY_VERIFIED") from None
 
     return {"detail": "Successfully verified email"}
+
+
+@router.post(
+    "/request-verify-token",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[rate_limit(3, minutes=10)],
+)
+async def request_verify_token(
+    request: Request,
+    email: Annotated[EmailStr, Body(embed=True)],
+    auth_manager: AuthManagerDep,
+):
+    # Same answer whatever happens, so the endpoint doesn't reveal which emails are registered
+    try:
+        user = await auth_manager.get_by_email(email)
+        await auth_manager.request_verify(user, request)
+    except (exceptions.UserNotExists, exceptions.UserInactive, exceptions.UserAlreadyVerified):
+        pass
+    return None
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -91,4 +115,5 @@ router.include_router(
     fastapi_users.get_reset_password_router(),
     prefix="/reset-password",
     tags=["auth"],
+    dependencies=[rate_limit(3, minutes=10)],
 )

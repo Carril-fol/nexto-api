@@ -20,4 +20,8 @@ class User(SQLAlchemyBaseUserTableUUID, Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
-    oauth_accounts: Mapped[list[OAuthAccount]] = relationship("OAuthAccount", lazy="joined")
+    # passive_deletes="all": the DB's ON DELETE CASCADE removes them; otherwise the ORM tries to
+    # set oauth_account.user_id = NULL first and deleting a Google user fails (NOT NULL).
+    oauth_accounts: Mapped[list[OAuthAccount]] = relationship(
+        "OAuthAccount", lazy="joined", passive_deletes="all"
+    )

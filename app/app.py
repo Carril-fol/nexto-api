@@ -1,19 +1,24 @@
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from httpx_oauth.integrations.fastapi import OAuth2AuthorizeCallbackError
-
 from tracker.applications.router import router as applications_router
 from tracker.auth.oauth.router import router as oauth_router
 from tracker.auth.router import router as auth_router
 from tracker.curriculums.router import router as curriculums_router
-
 from tracker.shared.core.config import settings
-from tracker.shared.errors import DomainError
 from tracker.shared.core.logger import LoggingMiddleware
+from tracker.shared.errors import DomainError
+from tracker.users.router import router as users_router
 
-app = FastAPI()
+# No Swagger/ReDoc/OpenAPI schema in production
+docs_enabled = settings.ENV == "development"
+app = FastAPI(
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url="/openapi.json" if docs_enabled else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,3 +47,4 @@ app.include_router(applications_router)
 app.include_router(auth_router)
 app.include_router(oauth_router)
 app.include_router(curriculums_router)
+app.include_router(users_router)

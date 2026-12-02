@@ -6,6 +6,7 @@ Stack: Python 3.13, FastAPI, SQLAlchemy async + Alembic, fastapi-users (JWT + OA
 ## Comandos
 - Instalar: `uv sync`
 - Desarrollo: `uv run main.py` (o `uv run fastapi dev`, entrypoint `main:app` en `pyproject.toml`)
+- Tests: `uv run pytest` (SQLite en memoria + bucket falso; no tocan la base ni el bucket reales)
 - Lint / formato: `uv run ruff check .` / `uv run ruff format .`
 - Nueva migración: `uv run alembic revision -m "<descripcion>"` (ver Reglas)
 - Aplicar migraciones: `uv run alembic upgrade head`
@@ -39,6 +40,8 @@ El repository solo hace `flush`; el `commit`/`rollback` lo hace `get_async_db` a
 - Los archivos se guardan en el bucket `S3_BUCKET` con key `{user_id}/{curriculum_id}.pdf`; la fila guarda esa key en `file_key`.
 - Las descargas devuelven una URL firmada; el cliente S3 debe usar `signature_version="s3v4"` (Neon rechaza SigV2).
 - boto3 es síncrono: las llamadas de red van con `asyncio.to_thread`.
+- Al borrar un usuario, `AuthManager.on_after_delete` borra su prefijo `{user_id}/` del bucket.
+- PDFs huérfanos (sin fila): `uv run python -m tracker.curriculums.cleanup` (dry run; `--delete` para borrar). Pensado para correr periódicamente.
 
 ## Swagger y Docs
 - Para la documentación se usa Swagger (`/docs`); en producción se desactivará para que no se pueda acceder desde ahí.

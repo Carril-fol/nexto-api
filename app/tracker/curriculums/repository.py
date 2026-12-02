@@ -18,3 +18,7 @@ class CurriculumsRepository(BaseRepository[Curriculum]):
             .order_by(Curriculum.created_at.desc(), Curriculum.id)
         )
         return result.scalars().all()
+
+    async def get_all_file_keys(self) -> set[str]:
+        result = await self.db.execute(select(Curriculum.file_key))
+        return set(result.scalars().all())

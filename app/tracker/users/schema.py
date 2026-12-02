@@ -1,7 +1,8 @@
 import uuid
+from typing import Annotated
 
 from fastapi_users import schemas
-from pydantic import BaseModel, EmailStr, model_validator
+from pydantic import BaseModel, EmailStr, StringConstraints, model_validator
 
 
 class UserRead(schemas.BaseUser[uuid.UUID]):
@@ -24,9 +25,13 @@ class LoginRequest(BaseModel):
     password: str
 
 
+# Only names are stripped: stripping the password here would break login, which doesn't strip
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
 class RegisterRequest(BaseModel):
-    first_name: str
-    last_name: str
+    first_name: Name
+    last_name: Name
     email: EmailStr
     password: str
     confirm_password: str

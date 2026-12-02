@@ -1,6 +1,5 @@
 from tracker.applications.exceptions import (
     ApplicationAccessDenied,
-    ApplicationAlreadyHasThatStatus,
     ApplicationNotExists,
     InvalidApplicationStatus,
 )
@@ -34,7 +33,8 @@ class ApplicationsService:
 
     async def _get_application_by_id_or_raise(self, id, user_id):
         application = await self.repo.get_by_id(id)
-        if not application:
+        # Soft-deleted applications behave as if they no longer exist
+        if not application or application.status == ApplicationStatus.DELETED:
             raise ApplicationNotExists()
 
         if application.user_id != user_id:
@@ -62,10 +62,6 @@ class ApplicationsService:
 
     async def delete_job_application(self, id, user: User):
         application = await self._get_application_by_id_or_raise(id, user.id)
-
-        if application.status == ApplicationStatus.DELETED:
-            raise ApplicationAlreadyHasThatStatus()
-
         application.status = ApplicationStatus.DELETED
         await self.repo.update(application)
 
