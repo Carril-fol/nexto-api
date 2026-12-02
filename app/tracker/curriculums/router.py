@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, UploadFile
 from tracker.auth.dependencies import CurrentUser
 from tracker.curriculums.dependencies import CurriculumsServiceDep
+from tracker.curriculums.schema import CurriculumDetail
 
 router = APIRouter(prefix="/curriculums/api/v1", tags=["Curriculums"])
 
@@ -17,6 +18,11 @@ async def upload_curriculum(
 ):
     curriculum_id = await service.upload_curriculum(user, file, name)
     return {"id": curriculum_id}
+
+
+@router.get("/", response_model=list[CurriculumDetail], status_code=200)
+async def get_curriculums(user: CurrentUser, service: CurriculumsServiceDep):
+    return await service.get_all_curriculums(user)
 
 
 @router.get("/{id}/download", status_code=200)

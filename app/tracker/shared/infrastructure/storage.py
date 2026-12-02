@@ -1,4 +1,5 @@
 import asyncio
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -27,5 +28,6 @@ async def delete_file(key: str) -> None:
 def get_file_url(key: str, filename: str | None = None, expires_in: int = 3600) -> str:
     params = {"Bucket": settings.S3_BUCKET, "Key": key}
     if filename:
-        params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+        # RFC 5987 form: safe for accents and for quotes in user-chosen names
+        params["ResponseContentDisposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
     return s3.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)

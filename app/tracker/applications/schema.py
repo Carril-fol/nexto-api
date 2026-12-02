@@ -12,6 +12,7 @@ class ApplicationBase(BaseModel):
     company: str | None = Field(default=None, max_length=200)
     link: HttpUrl
     description: str = ""
+    curriculum_id: UUID | None = None
 
     @field_serializer("link")
     def serialize_link(self, link: HttpUrl):
@@ -29,6 +30,7 @@ class ApplicationUpdate(ApplicationBase):
     company: str | None = Field(default=None, max_length=200)
     link: HttpUrl | None = None
     description: str | None = None
+    curriculum_id: UUID | None = None
     status: ApplicationStatus | None = None
 
 
