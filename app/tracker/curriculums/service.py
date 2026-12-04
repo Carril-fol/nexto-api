@@ -2,7 +2,6 @@ from uuid import UUID, uuid4
 
 from fastapi import UploadFile
 from tracker.curriculums.exceptions import (
-    CurriculumAccessDenied,
     CurriculumNotExists,
     InvalidCurriculumFile,
 )
@@ -21,10 +20,9 @@ class CurriculumsService:
 
     async def _get_curriculum_by_id_or_raise(self, id, user_id):
         curriculum = await self.repo.get_by_id(id)
-        if not curriculum:
+        # Same 404 for missing or someone else's: don't leak which ids exist
+        if not curriculum or curriculum.user_id != user_id:
             raise CurriculumNotExists()
-        if curriculum.user_id != user_id:
-            raise CurriculumAccessDenied()
         return curriculum
 
     async def get_all_curriculums(self, user: User) -> list[CurriculumDetail]:

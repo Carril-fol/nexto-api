@@ -7,6 +7,7 @@ from tracker.applications.router import router as applications_router
 from tracker.auth.oauth.router import router as oauth_router
 from tracker.auth.router import router as auth_router
 from tracker.curriculums.router import router as curriculums_router
+from tracker.interviews.router import router as interviews_router
 from tracker.shared.core.config import settings
 from tracker.shared.core.logger import LoggingMiddleware
 from tracker.shared.errors import DomainError
@@ -43,8 +44,15 @@ async def oauth_callback_error_handler(request: Request, exc: OAuth2AuthorizeCal
     return await http_exception_handler(request, exc)
 
 
+# Liveness only: skips the DB so a Neon hiccup doesn't get the container restarted
+@app.get("/health", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
+
 app.include_router(applications_router)
 app.include_router(auth_router)
 app.include_router(oauth_router)
 app.include_router(curriculums_router)
+app.include_router(interviews_router)
 app.include_router(users_router)

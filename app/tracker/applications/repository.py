@@ -3,8 +3,25 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tracker.applications.models import Application, ApplicationStatus
+from tracker.applications.models import (
+    Application,
+    ApplicationSort,
+    ApplicationStatus,
+    ApplicationStatusChange,
+)
 from tracker.shared.base.repository import BaseRepository
+
+# Status sorts in pipeline order because the values happen to be alphabetical
+ORDER_BY = {
+    ApplicationSort.NEWEST: (Application.created_at.desc(),),
+    ApplicationSort.OLDEST: (Application.created_at.asc(),),
+    ApplicationSort.UPDATED: (Application.updated_at.desc(),),
+    ApplicationSort.COMPANY: (
+        Application.company.asc().nulls_last(),
+        Application.created_at.desc(),
+    ),
+    ApplicationSort.STATUS: (Application.status.asc(), Application.created_at.desc()),
+}
 
 
 class ApplicationsRepository(BaseRepository[Application]):
@@ -12,43 +29,55 @@ class ApplicationsRepository(BaseRepository[Application]):
         super().__init__(Application, db)
 
     async def get_all_from_user(
-        self, user_id: UUID, limit: int, offset: int
+        self,
+        user_id: UUID,
+        limit: int,
+        offset: int,
+        q: str | None = None,
+        status: ApplicationStatus | None = None,
+        sort: ApplicationSort = ApplicationSort.NEWEST,
     ) -> tuple[Sequence[Application], int]:
         base = select(Application).where(
             Application.user_id == user_id,
             Application.status != ApplicationStatus.DELETED,
         )
+        if q:
+            base = base.where(
+                or_(
+                    Application.position.icontains(q, autoescape=True),
+                    Application.company.icontains(q, autoescape=True),
+                )
+            )
+        if status:
+            base = base.where(Application.status == status)
 
         total = await self.db.scalar(select(func.count()).select_from(base.subquery()))
 
         result = await self.db.execute(
-            base.order_by(Application.created_at.desc(), Application.id).limit(limit).offset(offset)
+            base.order_by(*ORDER_BY[sort], Application.id).limit(limit).offset(offset)
         )
         return result.scalars().all(), total or 0
 
-    async def search_from_user(
-        self, user_id: UUID, term: str, limit: int, offset: int
-    ) -> tuple[Sequence[Application], int]:
-        base = select(Application).where(
-            Application.user_id == user_id,
-            Application.status != ApplicationStatus.DELETED,
-            or_(
-                Application.position.icontains(term, autoescape=True),
-                Application.company.icontains(term, autoescape=True),
-            ),
-        )
-
-        total = await self.db.scalar(select(func.count()).select_from(base.subquery()))
-
-        result = await self.db.execute(
-            base.order_by(Application.created_at.desc(), Application.id).limit(limit).offset(offset)
-        )
-        return result.scalars().all(), total or 0
-
-    async def count_all_status_from_user(self, user_id: UUID) -> Sequence[tuple[ApplicationStatus, int]]:
+    async def count_all_status_from_user(
+        self, user_id: UUID
+    ) -> Sequence[tuple[ApplicationStatus, int]]:
         result = await self.db.execute(
             select(Application.status, func.count())
             .where(Application.user_id == user_id, Application.status != ApplicationStatus.DELETED)
             .group_by(Application.status)
         )
         return result.tuples().all()
+
+    async def add_status_change(self, application: Application) -> None:
+        self.db.add(
+            ApplicationStatusChange(application_id=application.id, status=application.status)
+        )
+        await self.db.flush()
+
+    async def get_status_history(self, application_id: UUID) -> Sequence[ApplicationStatusChange]:
+        result = await self.db.execute(
+            select(ApplicationStatusChange)
+            .where(ApplicationStatusChange.application_id == application_id)
+            .order_by(ApplicationStatusChange.changed_at)
+        )
+        return result.scalars().all()
