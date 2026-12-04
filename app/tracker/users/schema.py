@@ -46,3 +46,15 @@ class RegisterRequest(BaseModel):
         if self.password != self.confirm_password:
             raise ValueError("Las contraseñas no coinciden")
         return self
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Las contraseñas no coinciden")
+        return self

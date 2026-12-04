@@ -1,4 +1,5 @@
 import pytest
+from fastapi_users.password import PasswordHelper
 from sqlalchemy import select
 from tracker.users.models import User
 
@@ -60,3 +61,49 @@ async def test_update_me_ignores_email_and_privileges(Session, client_as):
     async with Session() as db:
         user = (await db.execute(select(User))).unique().scalar_one()
         assert user.email == EMAIL and not user.is_superuser
+
+
+CURRENT = "Actual123!"
+NEW = "Nueva456?"
+
+
+@pytest.fixture
+async def PasswordSession(make_session_factory):
+    Session = await make_session_factory()
+    async with Session() as db:
+        hashed = PasswordHelper().hash(CURRENT)
+        db.add(User(email=EMAIL, hashed_password=hashed, is_verified=True))
+        await db.commit()
+    return Session
+
+
+async def hashed_password(Session) -> str:
+    async with Session() as db:
+        return (await db.execute(select(User))).unique().scalar_one().hashed_password
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"current_password": "Mala123!", "new_password": NEW, "confirm_password": NEW}, 400),
+        ({"current_password": CURRENT, "new_password": "corta", "confirm_password": "corta"}, 400),
+        ({"current_password": CURRENT, "new_password": NEW, "confirm_password": "Otra789!"}, 422),
+    ],
+)
+async def test_change_password_rejected(PasswordSession, client_as, body, expected):
+    before = await hashed_password(PasswordSession)
+    async with client_as(PasswordSession, EMAIL) as client:
+        response = await client.post("/users/api/v1/me/password", json=body)
+
+    assert response.status_code == expected
+    assert await hashed_password(PasswordSession) == before
+
+
+async def test_change_password(PasswordSession, client_as):
+    body = {"current_password": CURRENT, "new_password": NEW, "confirm_password": NEW}
+    async with client_as(PasswordSession, EMAIL) as client:
+        response = await client.post("/users/api/v1/me/password", json=body)
+
+    assert response.status_code == 200
+    verified, _ = PasswordHelper().verify_and_update(NEW, await hashed_password(PasswordSession))
+    assert verified
