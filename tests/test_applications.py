@@ -103,7 +103,13 @@ async def test_list_rejects_bad_filters(Session, client_as, params):
 
 
 async def test_extra_fields_are_saved_returned_and_cleared(Session, client_as):
-    extra = {"salary": "USD 2000", "modality": "remote", "source": "LinkedIn", "recruiter": "Ana"}
+    extra = {
+        "salary": "USD 2000",
+        "modality": "remote",
+        "source": "LinkedIn",
+        "recruiter": "Ana",
+        "priority": "favorite",
+    }
     async with client_as(Session, ME) as client:
         created = await client.post(f"{APPS}/", json={"position": "QA", "link": LINK, **extra})
         item = (await client.get(f"{APPS}/", params={"q": "QA"})).json()["items"][0]
@@ -111,10 +117,12 @@ async def test_extra_fields_are_saved_returned_and_cleared(Session, client_as):
         assert {key: item[key] for key in extra} == extra
 
         url = f"{APPS}/{item['id']}"
-        await client.patch(url, json={"salary": None, "modality": None})
+        await client.patch(url, json={"salary": None, "modality": None, "priority": None})
         saved = (await client.get(url)).json()["application"]
         assert (saved["salary"], saved["modality"], saved["source"]) == (None, None, "LinkedIn")
+        assert saved["priority"] is None
         assert (await client.patch(url, json={"modality": "moon"})).status_code == 422
+        assert (await client.patch(url, json={"priority": "urgent"})).status_code == 422
 
 
 @pytest.mark.parametrize(
