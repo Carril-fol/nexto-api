@@ -2,7 +2,12 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_serializer
-from tracker.applications.models import ApplicationModality, ApplicationSort, ApplicationStatus
+from tracker.applications.models import (
+    ApplicationModality,
+    ApplicationPriority,
+    ApplicationSort,
+    ApplicationStatus,
+)
 from tracker.shared.base.schema import PageParams
 
 DESCRIPTION_MAX_LENGTH = 5000
@@ -20,6 +25,7 @@ class ApplicationBase(BaseModel):
     modality: ApplicationModality | None = None
     source: str | None = Field(default=None, max_length=100)
     recruiter: str | None = Field(default=None, max_length=200)
+    priority: ApplicationPriority | None = None
 
     @field_serializer("link")
     def serialize_link(self, link: HttpUrl):
@@ -41,6 +47,7 @@ class ApplicationUpdate(ApplicationBase):
     modality: ApplicationModality | None = None
     source: str | None = Field(default=None, max_length=100)
     recruiter: str | None = Field(default=None, max_length=200)
+    priority: ApplicationPriority | None = None
     status: ApplicationStatus = None
 
 
