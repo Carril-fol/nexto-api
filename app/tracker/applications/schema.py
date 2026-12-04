@@ -2,7 +2,8 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_serializer
-from tracker.applications.models import ApplicationStatus
+from tracker.applications.models import ApplicationModality, ApplicationSort, ApplicationStatus
+from tracker.shared.base.schema import PageParams
 
 DESCRIPTION_MAX_LENGTH = 5000
 
@@ -15,6 +16,10 @@ class ApplicationBase(BaseModel):
     link: HttpUrl
     description: str = Field(default="", max_length=DESCRIPTION_MAX_LENGTH)
     curriculum_id: UUID | None = None
+    salary: str | None = Field(default=None, max_length=100)
+    modality: ApplicationModality | None = None
+    source: str | None = Field(default=None, max_length=100)
+    recruiter: str | None = Field(default=None, max_length=200)
 
     @field_serializer("link")
     def serialize_link(self, link: HttpUrl):
@@ -27,14 +32,15 @@ class ApplicationCreate(ApplicationBase):
 
 class ApplicationUpdate(ApplicationBase):
     model_config = ConfigDict(from_attributes=True)
-
-    # Non-null types with a None default: omitting a field leaves it unchanged (defaults
-    # aren't validated), but an explicit null is rejected since those columns are NOT NULL.
     position: str = Field(default=None, min_length=1, max_length=200)
     company: str | None = Field(default=None, max_length=200)
     link: HttpUrl = None
     description: str = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
     curriculum_id: UUID | None = None
+    salary: str | None = Field(default=None, max_length=100)
+    modality: ApplicationModality | None = None
+    source: str | None = Field(default=None, max_length=100)
+    recruiter: str | None = Field(default=None, max_length=200)
     status: ApplicationStatus = None
 
 
@@ -50,3 +56,18 @@ class ApplicationDetail(ApplicationBase):
     status: ApplicationStatus
     created_at: datetime
     updated_at: datetime
+
+
+class ApplicationStatusChangeDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    status: ApplicationStatus
+    changed_at: datetime
+
+
+class ApplicationFilters(PageParams):
+    """List query params. One model because FastAPI only expands a query model when it is the
+    endpoint's only query param."""
+
+    q: str | None = Field(None, max_length=200, description="Search in position and company.")
+    status: ApplicationStatus | None = None
+    sort: ApplicationSort = ApplicationSort.NEWEST

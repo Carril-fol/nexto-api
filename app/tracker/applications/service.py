@@ -1,5 +1,4 @@
 from tracker.applications.exceptions import (
-    ApplicationAccessDenied,
     ApplicationNotExists,
     InvalidApplicationStatus,
 )
@@ -8,11 +7,13 @@ from tracker.applications.repository import ApplicationsRepository
 from tracker.applications.schema import (
     ApplicationCreate,
     ApplicationDetail,
+    ApplicationFilters,
+    ApplicationStatusChangeDetail,
     ApplicationUpdate,
 )
 from tracker.curriculums.exceptions import CurriculumNotExists
 from tracker.curriculums.repository import CurriculumsRepository
-from tracker.shared.base.schema import Page, PageParams
+from tracker.shared.base.schema import Page
 from tracker.users.models import User
 
 
@@ -33,19 +34,20 @@ class ApplicationsService:
 
     async def _get_application_by_id_or_raise(self, id, user_id):
         application = await self.repo.get_by_id(id)
-        # Soft-deleted applications behave as if they no longer exist
-        if not application or application.status == ApplicationStatus.DELETED:
+        # Same 404 for missing, soft-deleted or someone else's: don't leak which ids exist
+        if (
+            not application
+            or application.status == ApplicationStatus.DELETED
+            or application.user_id != user_id
+        ):
             raise ApplicationNotExists()
-
-        if application.user_id != user_id:
-            raise ApplicationAccessDenied()
-
         return application
 
     async def create_job_application(self, data: ApplicationCreate, user: User):
         await self._check_curriculum_owner(data.curriculum_id, user.id)
         application = Application(user_id=user.id, **data.model_dump())
         await self.repo.create(application)
+        await self.repo.add_status_change(application)
 
     async def update_job_application(self, id, data: ApplicationUpdate, user: User):
         if data.status == ApplicationStatus.DELETED:
@@ -54,11 +56,15 @@ class ApplicationsService:
         application = await self._get_application_by_id_or_raise(id, user.id)
         await self._check_curriculum_owner(data.curriculum_id, user.id)
 
+        previous_status = application.status
         update_fields = data.model_dump(exclude_unset=True).items()
         for field, value in update_fields:
             setattr(application, field, value)
 
         await self.repo.update(application)
+        # Saving the same status (or only other fields) adds nothing to the history
+        if application.status != previous_status:
+            await self.repo.add_status_change(application)
 
     async def delete_job_application(self, id, user: User):
         application = await self._get_application_by_id_or_raise(id, user.id)
@@ -69,28 +75,22 @@ class ApplicationsService:
         application = await self._get_application_by_id_or_raise(id, user.id)
         return ApplicationDetail.model_validate(application).model_dump()
 
-    async def get_all_job_applications(
-        self, user: User, page: PageParams
-    ) -> Page[ApplicationDetail]:
-        applications, total = await self.repo.get_all_from_user(user.id, page.limit, page.offset)
-        return Page[ApplicationDetail](
-            items=[ApplicationDetail.model_validate(application) for application in applications],
-            total=total,
-            limit=page.limit,
-            offset=page.offset,
-        )
+    async def get_status_history(self, id, user: User) -> list[ApplicationStatusChangeDetail]:
+        await self._get_application_by_id_or_raise(id, user.id)
+        history = await self.repo.get_status_history(id)
+        return [ApplicationStatusChangeDetail.model_validate(change) for change in history]
 
-    async def search_job_applications(
-        self, user: User, term: str, page: PageParams
+    async def get_all_job_applications(
+        self, user: User, filters: ApplicationFilters
     ) -> Page[ApplicationDetail]:
-        applications, total = await self.repo.search_from_user(
-            user.id, term, page.limit, page.offset
+        applications, total = await self.repo.get_all_from_user(
+            user.id, filters.limit, filters.offset, filters.q, filters.status, filters.sort
         )
         return Page[ApplicationDetail](
             items=[ApplicationDetail.model_validate(application) for application in applications],
             total=total,
-            limit=page.limit,
-            offset=page.offset,
+            limit=filters.limit,
+            offset=filters.offset,
         )
 
     async def count_all_status_job_applications(self, user: User) -> dict[ApplicationStatus, int]:

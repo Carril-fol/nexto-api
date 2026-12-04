@@ -1,11 +1,18 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from tracker.applications.dependencies import ApplicationsServiceDep
 from tracker.applications.models import ApplicationStatus
-from tracker.applications.schema import ApplicationCreate, ApplicationDetail, ApplicationUpdate
+from tracker.applications.schema import (
+    ApplicationCreate,
+    ApplicationDetail,
+    ApplicationFilters,
+    ApplicationStatusChangeDetail,
+    ApplicationUpdate,
+)
 from tracker.auth.dependencies import CurrentUser
-from tracker.shared.base.schema import Page, Pagination
+from tracker.shared.base.schema import Page
 
 router = APIRouter(prefix="/applications/api/v1", tags=["Applications"], dependencies=[])
 
@@ -37,6 +44,11 @@ async def count_applications(user: CurrentUser, service: ApplicationsServiceDep)
     return await service.count_all_status_job_applications(user)
 
 
+@router.get("/{id}/history", status_code=200, response_model=list[ApplicationStatusChangeDetail])
+async def application_history(id: UUID, user: CurrentUser, service: ApplicationsServiceDep):
+    return await service.get_status_history(id, user)
+
+
 @router.get("/{id}", status_code=200)
 async def detail_application(id: UUID, user: CurrentUser, service: ApplicationsServiceDep):
     application = await service.detail_job_application(id, user)
@@ -44,10 +56,9 @@ async def detail_application(id: UUID, user: CurrentUser, service: ApplicationsS
 
 
 @router.get("/", response_model=Page[ApplicationDetail], status_code=200)
-async def get_applications(page: Pagination, user: CurrentUser, service: ApplicationsServiceDep):
-    return await service.get_all_job_applications(user, page)
-
-
-@router.get("/search/{term}", response_model=Page[ApplicationDetail], status_code=200)
-async def search_applications(term: str, page: Pagination, user: CurrentUser, service: ApplicationsServiceDep):
-    return await service.search_job_applications(user, term, page)
+async def get_applications(
+    filters: Annotated[ApplicationFilters, Query()],
+    user: CurrentUser,
+    service: ApplicationsServiceDep,
+):
+    return await service.get_all_job_applications(user, filters)

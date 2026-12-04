@@ -6,11 +6,6 @@ class ApplicationNotExists(DomainError):
     detail = "Job application not found"
 
 
-class ApplicationAccessDenied(DomainError):
-    status_code = 403
-    detail = "You don't have permission to access this application"
-
-
 class InvalidApplicationStatus(DomainError):
     status_code = 400
     detail = "Use DELETE to delete an application"
