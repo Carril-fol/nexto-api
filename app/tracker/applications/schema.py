@@ -77,4 +77,5 @@ class ApplicationFilters(PageParams):
 
     q: str | None = Field(None, max_length=200, description="Search in position and company.")
     status: ApplicationStatus | None = None
+    priority: ApplicationPriority | None = None
     sort: ApplicationSort = ApplicationSort.NEWEST

@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
-from tracker.applications.models import Application, ApplicationStatus
+from tracker.applications.models import Application, ApplicationPriority, ApplicationStatus
 from tracker.curriculums.models import Curriculum
 from tracker.users.models import User
 
@@ -125,6 +125,44 @@ async def test_extra_fields_are_saved_returned_and_cleared(Session, client_as):
         assert (await client.patch(url, json={"priority": "urgent"})).status_code == 422
 
 
+async def _sorter_session(make_session_factory):
+    Session = await make_session_factory()
+    sorter = User(email="sorter@example.com", hashed_password="x", is_verified=True)
+    rows = [  # position, company, status, priority, created day, updated day
+        ("A", "Zeta", ApplicationStatus.OFFER, ApplicationPriority.HIGH, 1, 30),
+        ("B", None, ApplicationStatus.APPLIED, None, 3, 20),
+        ("C", "Acme", ApplicationStatus.INTERVIEW, ApplicationPriority.FAVORITE, 2, 10),
+    ]
+    async with Session() as db:
+        db.add(sorter)
+        await db.flush()
+        for position, company, status, priority, created, updated in rows:
+            db.add(
+                Application(
+                    position=position,
+                    company=company,
+                    status=status,
+                    priority=priority,
+                    link=LINK,
+                    user_id=sorter.id,
+                    created_at=datetime(2026, 1, created, tzinfo=UTC),
+                    updated_at=datetime(2026, 1, updated, tzinfo=UTC),
+                )
+            )
+        await db.commit()
+    return Session
+
+
+async def test_list_filter_priority(make_session_factory, client_as):
+    Session = await _sorter_session(make_session_factory)
+    async with client_as(Session, "sorter@example.com") as client:
+        response = await client.get(f"{APPS}/", params={"priority": "high"})
+        bad = await client.get(f"{APPS}/", params={"priority": "urgent"})
+
+    assert [item["position"] for item in response.json()["items"]] == ["A"]
+    assert bad.status_code == 422
+
+
 @pytest.mark.parametrize(
     ("sort", "positions"),
     [
@@ -134,33 +172,11 @@ async def test_extra_fields_are_saved_returned_and_cleared(Session, client_as):
         ("updated", ["A", "B", "C"]),
         ("company", ["C", "A", "B"]),  # no company goes last
         ("status", ["B", "C", "A"]),  # applied, interview, offer
+        ("priority", ["C", "A", "B"]),  # favorite, high, none
     ],
 )
 async def test_list_sort(make_session_factory, client_as, sort, positions):
-    Session = await make_session_factory()
-    sorter = User(email="sorter@example.com", hashed_password="x", is_verified=True)
-    rows = [  # position, company, status, created day, updated day
-        ("A", "Zeta", ApplicationStatus.OFFER, 1, 30),
-        ("B", None, ApplicationStatus.APPLIED, 3, 20),
-        ("C", "Acme", ApplicationStatus.INTERVIEW, 2, 10),
-    ]
-    async with Session() as db:
-        db.add(sorter)
-        await db.flush()
-        for position, company, status, created, updated in rows:
-            db.add(
-                Application(
-                    position=position,
-                    company=company,
-                    status=status,
-                    link=LINK,
-                    user_id=sorter.id,
-                    created_at=datetime(2026, 1, created, tzinfo=UTC),
-                    updated_at=datetime(2026, 1, updated, tzinfo=UTC),
-                )
-            )
-        await db.commit()
-
+    Session = await _sorter_session(make_session_factory)
     params = {"sort": sort} if sort else {}
     async with client_as(Session, "sorter@example.com") as client:
         response = await client.get(f"{APPS}/", params=params)

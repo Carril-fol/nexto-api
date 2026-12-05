@@ -28,6 +28,7 @@ class ApplicationSort(StrEnum):
     UPDATED = "updated"
     COMPANY = "company"
     STATUS = "status"
+    PRIORITY = "priority"
 
 
 class ApplicationPriority(StrEnum):

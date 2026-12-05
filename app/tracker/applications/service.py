@@ -84,7 +84,13 @@ class ApplicationsService:
         self, user: User, filters: ApplicationFilters
     ) -> Page[ApplicationDetail]:
         applications, total = await self.repo.get_all_from_user(
-            user.id, filters.limit, filters.offset, filters.q, filters.status, filters.sort
+            user.id,
+            filters.limit,
+            filters.offset,
+            filters.q,
+            filters.status,
+            filters.priority,
+            filters.sort,
         )
         return Page[ApplicationDetail](
             items=[ApplicationDetail.model_validate(application) for application in applications],

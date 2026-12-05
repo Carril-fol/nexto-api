@@ -1,15 +1,33 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tracker.applications.models import (
     Application,
+    ApplicationPriority,
     ApplicationSort,
     ApplicationStatus,
     ApplicationStatusChange,
 )
 from tracker.shared.base.repository import BaseRepository
+
+# Most important first; no priority goes last
+# Compared through the column so the Enum type binds the stored member names
+PRIORITY_RANK = case(
+    *(
+        (Application.priority == priority, rank)
+        for rank, priority in enumerate(
+            [
+                ApplicationPriority.FAVORITE,
+                ApplicationPriority.HIGH,
+                ApplicationPriority.MEDIUM,
+                ApplicationPriority.LOW,
+            ]
+        )
+    ),
+    else_=4,
+)
 
 # Status sorts in pipeline order because the values happen to be alphabetical
 ORDER_BY = {
@@ -21,6 +39,7 @@ ORDER_BY = {
         Application.created_at.desc(),
     ),
     ApplicationSort.STATUS: (Application.status.asc(), Application.created_at.desc()),
+    ApplicationSort.PRIORITY: (PRIORITY_RANK, Application.created_at.desc()),
 }
 
 
@@ -35,6 +54,7 @@ class ApplicationsRepository(BaseRepository[Application]):
         offset: int,
         q: str | None = None,
         status: ApplicationStatus | None = None,
+        priority: ApplicationPriority | None = None,
         sort: ApplicationSort = ApplicationSort.NEWEST,
     ) -> tuple[Sequence[Application], int]:
         base = select(Application).where(
@@ -50,6 +70,8 @@ class ApplicationsRepository(BaseRepository[Application]):
             )
         if status:
             base = base.where(Application.status == status)
+        if priority:
+            base = base.where(Application.priority == priority)
 
         total = await self.db.scalar(select(func.count()).select_from(base.subquery()))
 
