@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from fastapi_users import exceptions
 from tracker.auth.backend import auth_backend
 from tracker.auth.dependencies import AuthManagerDep, CurrentUser, CurrentUserToken, StrategyDep
@@ -20,7 +21,9 @@ async def update_me(data: ProfileUpdate, user: CurrentUser, auth_manager: AuthMa
 
 
 @router.post("/me/password", dependencies=[rate_limit(5)])
-async def change_password(data: PasswordChange, user: CurrentUser, auth_manager: AuthManagerDep):
+async def change_password(
+    data: PasswordChange, user: CurrentUser, auth_manager: AuthManagerDep, strategy: StrategyDep
+):
     """Change the password, asking for the current one: a stolen session can't take the account."""
     verified, _ = auth_manager.password_helper.verify_and_update(
         data.current_password, user.hashed_password
@@ -28,13 +31,17 @@ async def change_password(data: PasswordChange, user: CurrentUser, auth_manager:
     if not verified:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "CHANGE_PASSWORD_BAD_CURRENT")
     try:
-        await auth_manager.update(UserUpdate(password=data.new_password), user, safe=True)
+        user = await auth_manager.update(UserUpdate(password=data.new_password), user, safe=True)
     except exceptions.InvalidPasswordException as error:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail={"code": "CHANGE_PASSWORD_INVALID_PASSWORD", "reason": error.reason},
         ) from error
-    return {"msg": "Password updated"}
+    # The new password invalidates every session token, this one included: issue a fresh cookie
+    login = await auth_backend.login(strategy, user)
+    response = JSONResponse({"msg": "Password updated"})
+    response.headers.append("set-cookie", login.headers["set-cookie"])
+    return response
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

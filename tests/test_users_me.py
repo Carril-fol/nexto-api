@@ -105,5 +105,7 @@ async def test_change_password(PasswordSession, client_as):
         response = await client.post("/users/api/v1/me/password", json=body)
 
     assert response.status_code == 200
+    assert response.json() == {"msg": "Password updated"}
+    assert "tracker_auth=" in response.headers["set-cookie"]  # fresh session for this browser
     verified, _ = PasswordHelper().verify_and_update(NEW, await hashed_password(PasswordSession))
     assert verified

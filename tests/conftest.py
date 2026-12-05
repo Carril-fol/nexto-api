@@ -4,7 +4,7 @@ import os
 # neither .env nor the shell can point the tests at the real database, bucket or SMTP.
 FAKE_ENV = {
     "ENV": "development",
-    "JWT_SECRET": "test",
+    "JWT_SECRET": "test-secret-long-enough-for-hs256-keys",
     "RESET_PASSWORD_SECRET": "test",
     "VERIFY_SECRET": "test",
     "OAUTH_STATE_SECRET": "test",
