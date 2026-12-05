@@ -11,6 +11,7 @@ from tracker.interviews.router import router as interviews_router
 from tracker.shared.core.config import settings
 from tracker.shared.core.logger import LoggingMiddleware
 from tracker.shared.errors import DomainError
+from tracker.stats.router import router as stats_router
 from tracker.users.router import router as users_router
 
 # No Swagger/ReDoc/OpenAPI schema in production
@@ -55,4 +56,5 @@ app.include_router(auth_router)
 app.include_router(oauth_router)
 app.include_router(curriculums_router)
 app.include_router(interviews_router)
+app.include_router(stats_router)
 app.include_router(users_router)

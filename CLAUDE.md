@@ -17,7 +17,7 @@ El paquete `app/tracker` se instala como `tracker` (hatch), por eso los imports 
 ## Estructura
 - `main.py`: levanta uvicorn con `app.app:app`
 - `app/app.py`: instancia FastAPI, CORS, middleware de logging, handler de `DomainError` y registro de routers
-- `app/tracker/<modulo>/`: `auth` (+ `oauth`), `users`, `applications`, `curriculums`
+- `app/tracker/<modulo>/`: `auth` (+ `oauth`), `users`, `applications`, `curriculums`, `interviews`, `stats`
 - `app/tracker/shared/`: `core` (configuración `Settings`, base de datos, logger), `base` (`BaseRepository`, `Page`/`PageParams`), `infrastructure` (`mail.py` y `storage.py` para el bucket), `errors.py` (`DomainError`)
 - `alembic/versions`: migraciones
 
