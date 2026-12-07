@@ -5,8 +5,8 @@ import os
 FAKE_ENV = {
     "ENV": "development",
     "JWT_SECRET": "test-secret-long-enough-for-hs256-keys",
-    "RESET_PASSWORD_SECRET": "test",
-    "VERIFY_SECRET": "test",
+    "RESET_PASSWORD_SECRET": "test-reset-secret-long-enough-for-hs256",
+    "VERIFY_SECRET": "test-verify-secret-long-enough-for-hs256",
     "OAUTH_STATE_SECRET": "test",
     "DATABASE_URL": "postgresql+asyncpg://test:test@127.0.0.1:1/test",
     "FRONTEND_URL": "http://localhost:3000",

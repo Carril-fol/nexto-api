@@ -29,6 +29,15 @@ class LoginRequest(BaseModel):
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
+class EmailChangeRequest(BaseModel):
+    new_email: EmailStr
+    current_password: str
+
+
+class EmailChangeConfirm(BaseModel):
+    token: str
+
+
 class ProfileUpdate(BaseModel):
     first_name: Name
     last_name: Name
