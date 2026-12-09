@@ -109,3 +109,12 @@ async def test_change_password(PasswordSession, client_as):
     assert "tracker_auth=" in response.headers["set-cookie"]  # fresh session for this browser
     verified, _ = PasswordHelper().verify_and_update(NEW, await hashed_password(PasswordSession))
     assert verified
+
+
+async def test_responses_carry_security_headers(Session, client_as):
+    async with client_as(Session, EMAIL) as client:
+        response = await client.get("/health")
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Content-Security-Policy"].startswith("default-src 'none'")

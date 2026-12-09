@@ -8,6 +8,7 @@ from tracker.auth.oauth.router import router as oauth_router
 from tracker.auth.router import router as auth_router
 from tracker.curriculums.router import router as curriculums_router
 from tracker.interviews.router import router as interviews_router
+from tracker.shared.core.body_limit import BodySizeLimitMiddleware
 from tracker.shared.core.config import settings
 from tracker.shared.core.logger import LoggingMiddleware
 from tracker.shared.errors import DomainError
@@ -22,6 +23,8 @@ app = FastAPI(
     openapi_url="/openapi.json" if docs_enabled else None,
 )
 
+# Added first so it sits inside CORS: the browser can still read the 413
+app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.FRONTEND_URL],
@@ -30,6 +33,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(LoggingMiddleware)
+
+
+# The API only answers JSON: nothing in it should run scripts, load resources or be framed
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    # Swagger (dev only) loads its UI from a CDN
+    if not request.url.path.startswith(("/docs", "/redoc")):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    return response
 
 
 @app.exception_handler(DomainError)
