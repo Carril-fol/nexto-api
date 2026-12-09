@@ -20,13 +20,12 @@ class CurriculumsService:
 
     async def _get_curriculum_by_id_or_raise(self, id, user_id):
         curriculum = await self.repo.get_by_id(id)
-        # Same 404 for missing or someone else's: don't leak which ids exist
+
         if not curriculum or curriculum.user_id != user_id:
             raise CurriculumNotExists()
         return curriculum
 
     async def get_all_curriculums(self, user: User) -> list[CurriculumDetail]:
-        # shortcut: no pagination, a user keeps a handful of CVs; add Page/PageParams if that grows
         curriculums = await self.repo.get_all_from_user(user.id)
         return [CurriculumDetail.model_validate(curriculum) for curriculum in curriculums]
 
@@ -50,9 +49,10 @@ class CurriculumsService:
 
         await upload_file(key, body, file.content_type)
         try:
-            await self.repo.create(
-                Curriculum(id=curriculum_id, file_key=key, name=name, user_id=user.id)
+            curriculum_instance = Curriculum(
+                id=curriculum_id, file_key=key, name=name, user_id=user.id
             )
+            await self.repo.create(curriculum_instance)
         except Exception:
             await delete_file(key)
             raise
