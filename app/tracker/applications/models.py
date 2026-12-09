@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, Uuid, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 from tracker.shared.core.database import Base
 
@@ -59,19 +59,17 @@ class Application(Base):
         default=None,
         index=True,
     )
+    # Plain text holding the enum's value ("applied"): a StrEnum is already a str. The API
+    # validates the allowed values; the DB doesn't.
     status: Mapped[ApplicationStatus] = mapped_column(
-        Enum(ApplicationStatus, native_enum=False, length=20),
+        String(20),
         default=ApplicationStatus.APPLIED,
     )
     salary: Mapped[str | None] = mapped_column(String(100), default=None)
-    modality: Mapped[ApplicationModality | None] = mapped_column(
-        Enum(ApplicationModality, native_enum=False, length=20), default=None
-    )
+    modality: Mapped[ApplicationModality | None] = mapped_column(String(20), default=None)
     source: Mapped[str | None] = mapped_column(String(100), default=None)
     recruiter: Mapped[str | None] = mapped_column(String(200), default=None)
-    priority: Mapped[ApplicationPriority | None] = mapped_column(
-        Enum(ApplicationPriority, native_enum=False, length=20), default=None
-    )
+    priority: Mapped[ApplicationPriority | None] = mapped_column(String(20), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -92,9 +90,7 @@ class ApplicationStatusChange(Base):
         ),
         index=True,
     )
-    status: Mapped[ApplicationStatus] = mapped_column(
-        Enum(ApplicationStatus, native_enum=False, length=20)
-    )
+    status: Mapped[ApplicationStatus] = mapped_column(String(20))
     # Set in Python: microseconds keep the order when two changes land in the same second
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()

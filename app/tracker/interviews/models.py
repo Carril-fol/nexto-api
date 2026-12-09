@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Uuid, func
+from sqlalchemy import DateTime, ForeignKey, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 from tracker.shared.core.database import Base
 
@@ -23,9 +23,7 @@ class Interview(Base):
         ),
         index=True,
     )
-    status: Mapped[InterviewStatus] = mapped_column(
-        Enum(InterviewStatus, native_enum=False, length=20), default=InterviewStatus.SCHEDULED
-    )
+    status: Mapped[InterviewStatus] = mapped_column(String(20), default=InterviewStatus.SCHEDULED)
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

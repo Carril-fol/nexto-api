@@ -13,7 +13,6 @@ from tracker.applications.models import (
 from tracker.shared.base.repository import BaseRepository
 
 # Most important first; no priority goes last
-# Compared through the column so the Enum type binds the stored member names
 PRIORITY_RANK = case(
     *(
         (Application.priority == priority, rank)
