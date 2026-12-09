@@ -41,6 +41,33 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     reset_password_token_secret = settings.RESET_PASSWORD_SECRET
     verification_token_secret = settings.VERIFY_SECRET
 
+    async def oauth_callback(
+        self,
+        oauth_name: str,
+        access_token: str,
+        account_id: str,
+        account_email: str,
+        expires_at: int | None = None,
+        refresh_token: str | None = None,
+        request: Request | None = None,
+        *,
+        associate_by_email: bool = False,
+        is_verified_by_default: bool = False,
+    ) -> User:
+        # Logins only need Google's account_id; its tokens would just be a liability if the DB
+        # leaked. Calendar links don't use the API either.
+        return await super().oauth_callback(
+            oauth_name,
+            None,
+            account_id,
+            account_email,
+            None,
+            None,
+            request,
+            associate_by_email=associate_by_email,
+            is_verified_by_default=is_verified_by_default,
+        )
+
     async def on_after_forgot_password(
         self, user: User, token: str, request: Request | None = None
     ):
