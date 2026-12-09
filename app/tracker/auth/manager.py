@@ -41,6 +41,12 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     reset_password_token_secret = settings.RESET_PASSWORD_SECRET
     verification_token_secret = settings.VERIFY_SECRET
 
+    # Emails are stored lowercase (lookups already ignore case): register, Google login and
+    # email change are the only places one gets written.
+    async def create(self, user_create, safe: bool = False, request: Request | None = None) -> User:
+        user_create.email = user_create.email.lower()
+        return await super().create(user_create, safe, request)
+
     async def oauth_callback(
         self,
         oauth_name: str,
@@ -60,7 +66,7 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             oauth_name,
             None,
             account_id,
-            account_email,
+            account_email.lower(),
             None,
             None,
             request,
@@ -108,7 +114,8 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
 
     async def request_email_change(self, user: User, new_email: str) -> None:
         """Mail a confirmation link to the new address and a heads-up to the current one."""
-        if new_email.lower() == user.email.lower():
+        new_email = new_email.lower()
+        if new_email == user.email.lower():
             raise exceptions.UserAlreadyExists()  # nothing to change
         if await self.user_db.get_by_email(new_email):
             raise exceptions.UserAlreadyExists()
