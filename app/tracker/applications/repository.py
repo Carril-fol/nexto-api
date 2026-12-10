@@ -49,7 +49,7 @@ class ApplicationsRepository(BaseRepository[Application]):
     async def get_all_from_user(
         self,
         user_id: UUID,
-        limit: int,
+        limit: int | None,  # None: every row
         offset: int,
         q: str | None = None,
         status: ApplicationStatus | None = None,

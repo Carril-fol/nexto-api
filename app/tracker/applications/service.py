@@ -1,12 +1,16 @@
+from datetime import timedelta, timezone
+
 from tracker.applications.exceptions import (
     ApplicationNotExists,
     InvalidApplicationStatus,
 )
+from tracker.applications.helper import build_applications_xlsx
 from tracker.applications.models import Application, ApplicationStatus
 from tracker.applications.repository import ApplicationsRepository
 from tracker.applications.schema import (
     ApplicationCreate,
     ApplicationDetail,
+    ApplicationExportFilters,
     ApplicationFilters,
     ApplicationStatusChangeDetail,
     ApplicationUpdate,
@@ -98,6 +102,15 @@ class ApplicationsService:
             limit=filters.limit,
             offset=filters.offset,
         )
+
+    async def export_job_applications(self, user: User, filters: ApplicationExportFilters) -> bytes:
+        applications, _ = await self.repo.get_all_from_user(
+            user.id, None, 0, filters.q, filters.status, filters.priority, filters.sort
+        )
+        curriculums = await self.curriculum_repo.get_all_from_user(user.id)
+        cv_names = {curriculum.id: curriculum.name for curriculum in curriculums}
+        tz = timezone(-timedelta(minutes=filters.tz_offset))
+        return build_applications_xlsx(applications, cv_names, tz)
 
     async def count_all_status_job_applications(self, user: User) -> dict[ApplicationStatus, int]:
         postulations = await self.repo.count_all_status_from_user(user.id)

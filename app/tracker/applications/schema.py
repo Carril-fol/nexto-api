@@ -71,11 +71,25 @@ class ApplicationStatusChangeDetail(BaseModel):
     changed_at: datetime
 
 
-class ApplicationFilters(PageParams):
-    """List query params. One model because FastAPI only expands a query model when it is the
-    endpoint's only query param."""
-
+class ApplicationQuery(BaseModel):
     q: str | None = Field(None, max_length=200, description="Search in position and company.")
     status: ApplicationStatus | None = None
     priority: ApplicationPriority | None = None
     sort: ApplicationSort = ApplicationSort.NEWEST
+
+
+# One model per endpoint because FastAPI only expands a query model when it is the endpoint's
+# only query param.
+class ApplicationFilters(PageParams, ApplicationQuery):
+    """List query params."""
+
+
+class ApplicationExportFilters(ApplicationQuery):
+    """Export query params."""
+
+    tz_offset: int = Field(
+        0,
+        ge=-840,
+        le=840,
+        description="Minutes behind UTC, as JS getTimezoneOffset() (180 in Argentina).",
+    )

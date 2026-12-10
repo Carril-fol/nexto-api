@@ -1,8 +1,11 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import select
+from tracker.applications.helper import build_applications_xlsx
 from tracker.applications.models import Application, ApplicationPriority, ApplicationStatus
 from tracker.curriculums.models import Curriculum
 from tracker.users.models import User
@@ -205,3 +208,53 @@ async def test_status_history(Session, client_as):
     assert history.status_code == 200
     assert [change["status"] for change in history.json()] == ["applied", "interview", "offer"]
     assert (foreign.status_code, missing.status_code) == (404, 404)
+
+
+def _rows(response):
+    sheet = load_workbook(BytesIO(response.content)).active
+    return [row[:3] for row in sheet.iter_rows(values_only=True)]
+
+
+async def test_export_lists_only_my_filtered_applications(Session, client_as):
+    async with client_as(Session, ME) as client:
+        everything = await client.get(f"{APPS}/export", params={"sort": "company"})
+        interviews = await client.get(f"{APPS}/export", params={"status": "interview"})
+        assert (await client.get(f"{APPS}/export", params={"tz_offset": 9999})).status_code == 422
+
+    assert everything.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert "postulaciones.xlsx" in everything.headers["content-disposition"]
+    # Header, then mine sorted by company: not the deleted one, not the other user's
+    assert _rows(everything) == [
+        ("Puesto", "Empresa", "Estado"),
+        ("Frontend Dev", "Acme", "Aplicado"),
+        ("Backend Dev", "Globex", "Entrevista"),
+    ]
+    assert _rows(interviews)[1:] == [("Backend Dev", "Globex", "Entrevista")]
+
+
+def test_export_sheet_dates_links_and_formulas():
+    cv_id = uuid4()
+    application = Application(
+        position='=HYPERLINK("https://evil.example","click")',
+        company="Acme",
+        link=LINK,
+        status="offer",
+        priority="favorite",
+        modality="remote",
+        curriculum_id=cv_id,
+        created_at=datetime(2026, 1, 1, 1, 0, tzinfo=UTC),
+        updated_at=datetime(2026, 1, 2, 12, 0, tzinfo=UTC),
+    )
+    argentina = timezone(-timedelta(hours=3))
+    content = build_applications_xlsx([application], {cv_id: "Mi CV"}, argentina)
+    sheet = load_workbook(BytesIO(content)).active
+    row = sheet[2]
+
+    assert row[0].data_type == "s"  # kept as text, never run as a formula
+    assert [c.value for c in row[2:5]] == ["Oferta", "Favorita", "Remoto"]
+    assert row[8].hyperlink.target == LINK
+    assert row[9].value == "Mi CV"
+    # 01:00 UTC on Jan 1st is still Dec 31st in Argentina
+    assert row[10].value.date() == date(2025, 12, 31)
+    assert row[11].value.date() == date(2026, 1, 2)
+    assert sheet.auto_filter.ref == "A1:L2"
