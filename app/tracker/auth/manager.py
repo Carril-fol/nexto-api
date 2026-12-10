@@ -11,6 +11,7 @@ from fastapi_users import BaseUserManager, InvalidPasswordException, UUIDIDMixin
 from fastapi_users.db import SQLAlchemyUserDatabase
 from fastapi_users.jwt import decode_jwt, generate_jwt
 from sqlalchemy.ext.asyncio import AsyncSession
+from tracker.auth.oauth.google import get_google_names
 from tracker.auth.oauth.models import OAuthAccount
 from tracker.shared.core.config import settings
 from tracker.shared.core.database import get_async_db
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 CHANGE_EMAIL_AUDIENCE = "nexto:change-email"
 CHANGE_EMAIL_SECONDS = 60 * 60
+NAME_MAX_LENGTH = 100
 
 
 class InvalidEmailChangeToken(Exception):
@@ -62,7 +64,7 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     ) -> User:
         # Logins only need Google's account_id; its tokens would just be a liability if the DB
         # leaked. Calendar links don't use the API either.
-        return await super().oauth_callback(
+        user = await super().oauth_callback(
             oauth_name,
             None,
             account_id,
@@ -73,6 +75,25 @@ class AuthManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             associate_by_email=associate_by_email,
             is_verified_by_default=is_verified_by_default,
         )
+        if not user.first_name or not user.last_name:
+            await self._fill_name_from_google(user, access_token)
+        return user
+
+    async def _fill_name_from_google(self, user: User, access_token: str) -> None:
+        """Only empty fields: a name the user typed in Configuración always wins. Best effort: if
+        Google fails, the login goes on without a name."""
+        try:
+            first, last = await get_google_names(access_token)
+        except Exception:
+            logger.warning("Could not read the Google name of user %s", user.id)
+            return
+        changes = {
+            field: value.strip()[:NAME_MAX_LENGTH]
+            for field, value in (("first_name", first), ("last_name", last))
+            if value and value.strip() and not getattr(user, field)
+        }
+        if changes:
+            await self.user_db.update(user, changes)
 
     async def on_after_forgot_password(
         self, user: User, token: str, request: Request | None = None

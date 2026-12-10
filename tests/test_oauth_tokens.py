@@ -1,6 +1,8 @@
+import httpx
 from fastapi_users.db import SQLAlchemyUserDatabase
 from sqlalchemy import select
 from tracker.auth import manager
+from tracker.auth.oauth import google
 from tracker.auth.oauth.models import OAuthAccount
 from tracker.users.models import User
 from tracker.users.schema import UserCreate
@@ -71,3 +73,46 @@ async def test_emails_are_stored_lowercase(make_session_factory, monkeypatch):
     assert google.email == "juan@gmail.com"
     assert account.account_email == "juan@gmail.com"
     assert "nuevo@example.com" in sent_to  # the change-email link goes to the lowercased one
+
+
+async def test_google_name_fills_only_empty_fields(make_session_factory, google_names):
+    Session = await make_session_factory()
+    async with Session() as db:
+        google_names.value = (" Ana ", "Pérez")
+        new = await _login(db, "t")  # new account: takes Google's name
+        assert (new.first_name, new.last_name) == ("Ana", "Pérez")
+
+        new.first_name, new.last_name = "Anita", None  # edited in Configuración
+        google_names.value = ("Otra", "Persona")
+        again = await _login(db, "t")
+        assert (again.first_name, again.last_name) == ("Anita", "Persona")
+
+        again.last_name = None
+        google_names.value = RuntimeError("Google down")
+        failing = await _login(db, "t")  # still logs in
+        assert (failing.first_name, failing.last_name) == ("Anita", None)
+
+
+async def test_get_google_names_reads_the_primary_name(monkeypatch):
+    seen = {}
+
+    def people_api(request: httpx.Request):
+        seen["auth"] = request.headers["authorization"]
+        seen["fields"] = request.url.params["personFields"]
+        return httpx.Response(
+            200,
+            json={
+                "names": [
+                    {"givenName": "Alias", "metadata": {"primary": False}},
+                    {"givenName": "Ana", "familyName": "Pérez", "metadata": {"primary": True}},
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        google.google_oauth_client,
+        "get_httpx_client",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(people_api)),
+    )
+    assert await google.get_google_names("tok") == ("Ana", "Pérez")
+    assert seen == {"auth": "Bearer tok", "fields": "names"}

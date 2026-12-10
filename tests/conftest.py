@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
     create_async_engine,
 )
 from tracker.applications.models import Application  # noqa: E402, F401  (registers the table)
+from tracker.auth import manager  # noqa: E402
 from tracker.auth.dependencies import current_verified_user, get_current_user_token  # noqa: E402
 from tracker.curriculums import cleanup  # noqa: E402
 from tracker.shared.core.database import Base, get_async_db  # noqa: E402
@@ -125,3 +126,20 @@ def client_as():
             app.dependency_overrides = {}
 
     return factory
+
+
+@pytest.fixture(autouse=True)
+def google_names(monkeypatch):
+    """No test reaches Google. Google login gets its names from here: no name by default; set
+    `.value` to a (first, last) tuple, or to an exception to make Google fail."""
+
+    class FakeGoogle:
+        value: tuple | Exception = (None, None)
+
+    async def fake(access_token):
+        if isinstance(FakeGoogle.value, Exception):
+            raise FakeGoogle.value
+        return FakeGoogle.value
+
+    monkeypatch.setattr(manager, "get_google_names", fake)
+    return FakeGoogle
