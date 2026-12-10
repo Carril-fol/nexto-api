@@ -1,9 +1,10 @@
 [project]
 name = "nexto-api"
 version = "0.1.0"
-description = "Add your description here"
+description = "API de Nexto: seguimiento de postulaciones laborales"
 readme = "README.md"
 requires-python = ">=3.13"
+license = "MIT"
 dependencies = [
     "fastapi[standard]>=0.143.3",
     "fastapi-users[oauth,sqlalchemy]>=15.0.5",
