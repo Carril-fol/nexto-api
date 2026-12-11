@@ -55,5 +55,5 @@ async def test_stats(make_session_factory, client_as):
     assert [week.count for week in stats.weekly][-3:] == [0, 1, 2]
 
     async with client_as(Session, "me@example.com") as client:
-        response = await client.get("/stats/api/v1/")
+        response = await client.get("/stats/api/v1")
     assert response.status_code == 200 and response.json()["total"] == 4

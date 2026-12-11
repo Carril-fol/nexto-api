@@ -90,7 +90,7 @@ async def test_someone_elses_resources_look_like_missing_ones(Session, client_as
 )
 async def test_list_filters(Session, client_as, params, positions):
     async with client_as(Session, ME) as client:
-        response = await client.get(f"{APPS}/", params=params)
+        response = await client.get(APPS, params=params)
 
     assert response.status_code == 200
     body = response.json()
@@ -101,7 +101,7 @@ async def test_list_filters(Session, client_as, params, positions):
 @pytest.mark.parametrize("params", [{"status": "nope"}, {"q": "x" * 201}])
 async def test_list_rejects_bad_filters(Session, client_as, params):
     async with client_as(Session, ME) as client:
-        response = await client.get(f"{APPS}/", params=params)
+        response = await client.get(APPS, params=params)
     assert response.status_code == 422
 
 
@@ -114,8 +114,8 @@ async def test_extra_fields_are_saved_returned_and_cleared(Session, client_as):
         "priority": "favorite",
     }
     async with client_as(Session, ME) as client:
-        created = await client.post(f"{APPS}/", json={"position": "QA", "link": LINK, **extra})
-        item = (await client.get(f"{APPS}/", params={"q": "QA"})).json()["items"][0]
+        created = await client.post(APPS, json={"position": "QA", "link": LINK, **extra})
+        item = (await client.get(APPS, params={"q": "QA"})).json()["items"][0]
         assert created.status_code == 201
         assert {key: item[key] for key in extra} == extra
 
@@ -159,8 +159,8 @@ async def _sorter_session(make_session_factory):
 async def test_list_filter_priority(make_session_factory, client_as):
     Session = await _sorter_session(make_session_factory)
     async with client_as(Session, "sorter@example.com") as client:
-        response = await client.get(f"{APPS}/", params={"priority": "high"})
-        bad = await client.get(f"{APPS}/", params={"priority": "urgent"})
+        response = await client.get(APPS, params={"priority": "high"})
+        bad = await client.get(APPS, params={"priority": "urgent"})
 
     assert [item["position"] for item in response.json()["items"]] == ["A"]
     assert bad.status_code == 422
@@ -182,8 +182,8 @@ async def test_list_sort(make_session_factory, client_as, sort, positions):
     Session = await _sorter_session(make_session_factory)
     params = {"sort": sort} if sort else {}
     async with client_as(Session, "sorter@example.com") as client:
-        response = await client.get(f"{APPS}/", params=params)
-        bad = await client.get(f"{APPS}/", params={"sort": "random"})
+        response = await client.get(APPS, params=params)
+        bad = await client.get(APPS, params={"sort": "random"})
 
     assert [item["position"] for item in response.json()["items"]] == positions
     assert bad.status_code == 422
@@ -192,8 +192,8 @@ async def test_list_sort(make_session_factory, client_as, sort, positions):
 async def test_status_history(Session, client_as):
     app_id, _ = await _other_ids(Session)
     async with client_as(Session, ME) as client:
-        await client.post(f"{APPS}/", json={"position": "History", "link": LINK})
-        item = (await client.get(f"{APPS}/", params={"q": "History"})).json()["items"][0]
+        await client.post(APPS, json={"position": "History", "link": LINK})
+        item = (await client.get(APPS, params={"q": "History"})).json()["items"][0]
         url = f"{APPS}/{item['id']}"
 
         await client.patch(url, json={"status": "interview"})

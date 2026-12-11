@@ -4,7 +4,7 @@ from tracker.shared.core.body_limit import MAX_BODY_BYTES
 from tracker.users.models import User
 
 ME = "me@example.com"
-UPLOAD = "/curriculums/api/v1/"
+UPLOAD = "/curriculums/api/v1"
 BIG_PDF = b"%PDF" + b"0" * (7 * 1024 * 1024)
 MB = 1024 * 1024
 

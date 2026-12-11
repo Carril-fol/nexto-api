@@ -13,14 +13,14 @@ from tracker.interviews.schema import (
 router = APIRouter(prefix="/interviews/api/v1", tags=["Interviews"])
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def create_interview(data: InterviewCreate, user: CurrentUser, service: InterviewsServiceDep):
     await service.create_interview(data, user)
     return {"msg": "Interview created"}
 
 
 # Every interview of the user, oldest first, with its postulation's position and company
-@router.get("/", status_code=200, response_model=list[InterviewWithApplication])
+@router.get("", status_code=200, response_model=list[InterviewWithApplication])
 async def get_interviews(user: CurrentUser, service: InterviewsServiceDep):
     return await service.get_user_interviews(user)
 

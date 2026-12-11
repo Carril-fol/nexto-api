@@ -20,7 +20,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 router = APIRouter(prefix="/applications/api/v1", tags=["Applications"], dependencies=[])
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def create_application(
     data: ApplicationCreate, user: CurrentUser, service: ApplicationsServiceDep
 ):
@@ -77,7 +77,7 @@ async def detail_application(id: UUID, user: CurrentUser, service: ApplicationsS
     return {"application": application}
 
 
-@router.get("/", response_model=Page[ApplicationDetail], status_code=200)
+@router.get("", response_model=Page[ApplicationDetail], status_code=200)
 async def get_applications(
     filters: Annotated[ApplicationFilters, Query()],
     user: CurrentUser,

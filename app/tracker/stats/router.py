@@ -7,6 +7,6 @@ router = APIRouter(prefix="/stats/api/v1", tags=["Stats"])
 
 
 # Postulations per status are in GET /applications/api/v1/count
-@router.get("/", status_code=200, response_model=Stats)
+@router.get("", status_code=200, response_model=Stats)
 async def get_stats(user: CurrentUser, service: StatsServiceDep):
     return await service.get_stats(user)

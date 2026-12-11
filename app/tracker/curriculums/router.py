@@ -9,7 +9,7 @@ from tracker.curriculums.schema import CurriculumDetail
 router = APIRouter(prefix="/curriculums/api/v1", tags=["Curriculums"])
 
 
-@router.post("/", status_code=201)
+@router.post("", status_code=201)
 async def upload_curriculum(
     file: UploadFile,
     name: Annotated[str, Form(max_length=200)],
@@ -20,7 +20,7 @@ async def upload_curriculum(
     return {"id": curriculum_id}
 
 
-@router.get("/", response_model=list[CurriculumDetail], status_code=200)
+@router.get("", response_model=list[CurriculumDetail], status_code=200)
 async def get_curriculums(user: CurrentUser, service: CurriculumsServiceDep):
     return await service.get_all_curriculums(user)
 

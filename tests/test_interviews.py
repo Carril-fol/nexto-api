@@ -44,7 +44,7 @@ async def test_crud_and_list(Session, client_as):
     async with client_as(Session, ME) as client:
         for when in ("2026-12-20T10:00:00-03:00", WHEN):
             created = await client.post(
-                f"{URL}/", json={"application_id": mine, "scheduled_at": when}
+                URL, json={"application_id": mine, "scheduled_at": when}
             )
             assert (created.status_code, created.json()) == (201, {"msg": "Interview created"})
 
@@ -75,7 +75,7 @@ async def test_crud_and_list(Session, client_as):
 async def test_create_rejects_bad_input(Session, client_as, body):
     mine = await _app_id(Session, "mine")
     async with client_as(Session, ME) as client:
-        response = await client.post(f"{URL}/", json={"application_id": mine, **body})
+        response = await client.post(URL, json={"application_id": mine, **body})
     assert response.status_code == 422
 
 
@@ -84,7 +84,7 @@ async def test_cannot_use_foreign_deleted_or_missing_applications(Session, clien
     app_id = await _app_id(Session, position) if position else str(uuid4())
     async with client_as(Session, ME) as client:
         created = await client.post(
-            f"{URL}/", json={"application_id": app_id, "scheduled_at": WHEN}
+            URL, json={"application_id": app_id, "scheduled_at": WHEN}
         )
         listed = await client.get(f"{URL}/application/{app_id}")
     assert (created.status_code, listed.status_code) == (404, 404)
@@ -93,7 +93,7 @@ async def test_cannot_use_foreign_deleted_or_missing_applications(Session, clien
 async def test_someone_elses_interview_looks_missing(Session, client_as):
     theirs = await _app_id(Session, "theirs")
     async with client_as(Session, OTHER) as client:
-        await client.post(f"{URL}/", json={"application_id": theirs, "scheduled_at": WHEN})
+        await client.post(URL, json={"application_id": theirs, "scheduled_at": WHEN})
         their_id = (await client.get(f"{URL}/application/{theirs}")).json()[0]["id"]
     url = f"{URL}/{their_id}"
 
@@ -112,10 +112,10 @@ async def test_someone_elses_interview_looks_missing(Session, client_as):
 async def test_list_all_mine(Session, client_as):
     mine, theirs = await _app_id(Session, "mine"), await _app_id(Session, "theirs")
     async with client_as(Session, OTHER) as client:
-        await client.post(f"{URL}/", json={"application_id": theirs, "scheduled_at": WHEN})
+        await client.post(URL, json={"application_id": theirs, "scheduled_at": WHEN})
     async with client_as(Session, ME) as client:
-        await client.post(f"{URL}/", json={"application_id": mine, "scheduled_at": WHEN})
-        response = await client.get(f"{URL}/")
+        await client.post(URL, json={"application_id": mine, "scheduled_at": WHEN})
+        response = await client.get(URL)
 
     assert response.status_code == 200
     assert [(item["position"], item["application_id"]) for item in response.json()] == [
